@@ -143,18 +143,18 @@ jobs:
             --batch-size 0 \
             --top 5 \
             --min-score "$MIN_SCORE" \
-            --output exact_matches.json
+            --output exact_matches.json \
+            --unmatched-output unmatche.json
 
-      - name: Commit exact_matches.json
+      - name: Commit exact_matches.json and unmatche.json
         run: |
-          if [ -f exact_matches.json ]; then
-            mkdir -p docs
-            cp exact_matches.json docs/exact_matches.json
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add exact_matches.json docs/exact_matches.json
-            if ! git diff --cached --quiet; then
-              git commit -m "Update exact_matches.json"
-              git push
-            fi
+          mkdir -p docs
+          [ -f exact_matches.json ] && cp exact_matches.json docs/exact_matches.json
+          [ -f unmatche.json ] && cp unmatche.json docs/unmatche.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add exact_matches.json unmatche.json docs/exact_matches.json docs/unmatche.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Update exact_matches.json and unmatche.json"
+            git push
           fi

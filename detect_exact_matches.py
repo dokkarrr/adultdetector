@@ -81,22 +81,53 @@ def _format_voedatabase_json(rows: list[dict]) -> str:
     return "[\n" + ",\n".join(blocks) + "\n]\n"
 
 
-def write_exact_matches_json(items: list[dict], output_path: Path) -> int:
+def write_exact_matches_json(items: list[dict], output_path: Path, unmatched_path: Path | None = None) -> tuple[int, int]:
     rows: list[dict] = []
-    seen_urls: set[str] = set()
+    unmatched_rows: list[dict] = []
+    seen_exact: set[str] = set()
+    seen_unmatched: set[str] = set()
     for it in items:
         conf = str(it.get("confidence") or "").strip().upper()
-        if it.get("status") != "matched" or conf != "EXACT":
-            continue
         studio_url = str(it.get("url") or "").strip()
-        if not studio_url or studio_url in seen_urls:
+        if not studio_url:
             continue
-        seen_urls.add(studio_url)
-        rows.append(_build_voedatabase_entry(len(rows) + 1, it))
+        if it.get("status") == "matched" and conf == "EXACT":
+            if studio_url in seen_exact:
+                continue
+            seen_exact.add(studio_url)
+            rows.append(_build_voedatabase_entry(len(rows) + 1, it))
+        else:
+            if studio_url in seen_unmatched:
+                continue
+            seen_unmatched.add(studio_url)
+            best = it.get("best_match") or {}
+            unmatched_rows.append({
+                "slno": len(unmatched_rows) + 1,
+                "studio_url": studio_url,
+                "studio_title": str(it.get("title") or ""),
+                "models": list(it.get("models") or []),
+                "studio_subsite": str(it.get("subsite") or ""),
+                "runtime": str(it.get("duration") or ""),
+                "studio_upload_date": str(it.get("date") or ""),
+                "studio_thumbnail": str(it.get("image") or ""),
+                "best_match_url": str(best.get("url") or ""),
+                "total_score": round(float(best.get("score") or 0.0), 2),
+                "confidence": conf or "UNMATCHED",
+                "status": str(it.get("status") or "unmatched"),
+                "reason": str(it.get("reason") or ""),
+            })
 
     output_path.write_text(_format_voedatabase_json(rows), encoding="utf-8")
-    print(f"[adultdetector] Saved {len(rows)} EXACT match(es) -> {output_path}", flush=True)
-    return len(rows)
+    if unmatched_path is not None:
+        unmatched_path.write_text(json.dumps(unmatched_rows, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        print(
+            f"[adultdetector] Saved {len(rows)} EXACT match(es) -> {output_path} | "
+            f"{len(unmatched_rows)} unmatched -> {unmatched_path}",
+            flush=True,
+        )
+    else:
+        print(f"[adultdetector] Saved {len(rows)} EXACT match(es) -> {output_path}", flush=True)
+    return len(rows), len(unmatched_rows)
 
 
 def main() -> int:
@@ -116,7 +147,8 @@ def main() -> int:
     ap.add_argument("--skip-uploaded", action="store_true", help="Skip URLs in completed_voe_uploaded_urls.txt")
     ap.add_argument("--no-thumbs", action="store_true", help="Skip live thumbnail comparison (super fast)")
     ap.add_argument("--dir", type=Path, default=ROOT, help="Repository root containing dailysitemap/ and _adultinfo/")
-    ap.add_argument("--output", type=Path, default=ROOT / "exact_matches.json", help="Output JSON file path")
+    ap.add_argument("--output", type=Path, default=ROOT / "exact_matches.json", help="Output JSON file path for exact matches")
+    ap.add_argument("--unmatched-output", type=Path, default=ROOT / "unmatche.json", help="Output JSON file path for unmatched scenes")
     args = ap.parse_args()
 
     raw_sites = args.match_sites.strip() or args.match_site.strip() or "all"
@@ -133,7 +165,7 @@ def main() -> int:
     )
     total_q = len(queries)
     if total_q == 0:
-        write_exact_matches_json([], args.output)
+        write_exact_matches_json([], args.output, args.unmatched_output)
         print("[adultdetector] No studio scenes to check.", flush=True)
         return 0
 
@@ -163,17 +195,17 @@ def main() -> int:
             check_streams=False,
         )
         all_items.extend(b_items)
-        exact_cnt = write_exact_matches_json(all_items, args.output)
+        exact_cnt, unm_cnt = write_exact_matches_json(all_items, args.output, args.unmatched_output)
         print(
-            f"[pass {b_no}/{b_tot}] done in {b_sum['elapsed_sec']}s | exact matches so far: {exact_cnt}",
+            f"[pass {b_no}/{b_tot}] done in {b_sum['elapsed_sec']}s | exact={exact_cnt}, unmatched={unm_cnt}",
             flush=True,
         )
 
     total_elapsed = round(time.perf_counter() - t_all, 2)
-    final_exact = write_exact_matches_json(all_items, args.output)
+    final_exact, final_unm = write_exact_matches_json(all_items, args.output, args.unmatched_output)
     print(
         f"\n[adultdetector] DONE: {len(all_items)} scene(s) checked in {total_elapsed}s -> "
-        f"{final_exact} EXACT match(es) saved to {args.output}",
+        f"{final_exact} EXACT saved to {args.output}, {final_unm} unmatched saved to {args.unmatched_output}",
         flush=True,
     )
     return 0
