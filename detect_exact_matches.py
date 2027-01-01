@@ -87,32 +87,50 @@ def _format_voedatabase_json(rows: list[dict]) -> str:
     return "[\n" + ",\n".join(blocks) + "\n]\n"
 
 
+def _load_existing_json_list(path: Path | None) -> list[dict]:
+    if path is None or not path.is_file():
+        return []
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, list) else []
+    except Exception:
+        return []
+
+
 def write_exact_matches_json(items: list[dict], output_path: Path, unmatched_path: Path | None = None) -> tuple[int, int]:
-    rows: list[dict] = []
-    unmatched_rows: list[dict] = []
-    seen_exact: set[str] = set()
-    seen_unmatched: set[str] = set()
+    # Preserve existing entries from previous runs
+    exact_by_url: dict[str, dict] = {}
+    for r in _load_existing_json_list(output_path):
+        u = str(r.get("studio_url") or "").strip()
+        if u:
+            exact_by_url[u] = r
+
+    unmatched_by_url: dict[str, dict] = {}
+    if unmatched_path is not None:
+        for r in _load_existing_json_list(unmatched_path):
+            u = str(r.get("studio_url") or "").strip()
+            if u and u not in exact_by_url:
+                unmatched_by_url[u] = r
+
+    # Merge new run results
     for it in items:
         conf = str(it.get("confidence") or "").strip().upper()
         studio_url = str(it.get("url") or "").strip()
         if not studio_url:
             continue
         if it.get("status") == "matched":
-            if studio_url in seen_exact:
-                continue
-            seen_exact.add(studio_url)
-            rows.append(_build_voedatabase_entry(len(rows) + 1, it))
+            exact_by_url[studio_url] = _build_voedatabase_entry(len(exact_by_url) + 1, it)
+            unmatched_by_url.pop(studio_url, None)
         else:
-            if studio_url in seen_unmatched:
+            if studio_url in exact_by_url:
                 continue
-            seen_unmatched.add(studio_url)
             best = it.get("best_match") or {}
-            unmatched_rows.append({
-                "slno": len(unmatched_rows) + 1,
+            unmatched_by_url[studio_url] = {
+                "slno": len(unmatched_by_url) + 1,
                 "studio_url": studio_url,
                 "studio_title": str(it.get("title") or ""),
                 "models": list(it.get("models") or []),
-                "studio_subsite": str(it.get("subsite") or ""),
+                "studio_subsite": _extract_subsite(it),
                 "runtime": str(it.get("duration") or ""),
                 "studio_upload_date": str(it.get("date") or ""),
                 "studio_thumbnail": str(it.get("image") or ""),
@@ -121,18 +139,26 @@ def write_exact_matches_json(items: list[dict], output_path: Path, unmatched_pat
                 "confidence": conf or "UNMATCHED",
                 "status": str(it.get("status") or "unmatched"),
                 "reason": str(it.get("reason") or ""),
-            })
+            }
+
+    rows = list(exact_by_url.values())
+    for idx, r in enumerate(rows, 1):
+        r["slno"] = idx
+
+    unmatched_rows = list(unmatched_by_url.values())
+    for idx, r in enumerate(unmatched_rows, 1):
+        r["slno"] = idx
 
     output_path.write_text(_format_voedatabase_json(rows), encoding="utf-8")
     if unmatched_path is not None:
         unmatched_path.write_text(json.dumps(unmatched_rows, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         print(
-            f"[adultdetector] Saved {len(rows)} EXACT match(es) -> {output_path} | "
+            f"[adultdetector] Saved {len(rows)} matched -> {output_path} | "
             f"{len(unmatched_rows)} unmatched -> {unmatched_path}",
             flush=True,
         )
     else:
-        print(f"[adultdetector] Saved {len(rows)} EXACT match(es) -> {output_path}", flush=True)
+        print(f"[adultdetector] Saved {len(rows)} matched -> {output_path}", flush=True)
     return len(rows), len(unmatched_rows)
 
 
