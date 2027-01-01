@@ -38,21 +38,27 @@ def _extract_subsite(item: dict) -> str:
     return ""
 
 
-def _build_voedatabase_entry(slno: int, item: dict) -> dict:
-    best = item.get("best_match") or {}
-    pts = best.get("pts") or best.get("breakdown") or {}
-    score = round(float(best.get("score") or 0.0), 2)
-    conf = str(item.get("confidence") or best.get("confidence") or "EXACT").strip().upper()
+def _build_pair_fields(idx: int, item: dict, cand: dict) -> dict:
+    pts = cand.get("pts") or cand.get("breakdown") or {}
+    score = round(float(cand.get("score") or 0.0), 2)
+    conf = str(cand.get("confidence") or item.get("confidence") or "EXACT").strip().upper()
+    tp_dur = str(cand.get("duration") or "").strip()
+    tp_date = str(cand.get("upload_date") or "").strip()
+    tp_dur_date = " / ".join(x for x in (tp_dur, tp_date) if x)
     return {
-        "slno": slno,
-        "studio_url": str(item.get("url") or ""),
-        "studio_thumbnail": str(item.get("image") or ""),
-        "download_url": str(item.get("match_url") or best.get("url") or ""),
-        "studio_title": str(item.get("title") or ""),
-        "models": list(item.get("models") or []),
-        "studio_subsite": _extract_subsite(item),
-        "runtime": str(item.get("duration") or ""),
-        "match_rates": {
+        f"studio_url-{idx}": str(item.get("url") or ""),
+        f"studio_thumbnail-{idx}": str(item.get("image") or ""),
+        f"studio_title-{idx}": str(item.get("title") or ""),
+        f"studio_models-{idx}": list(item.get("models") or []),
+        f"studio_subsite-{idx}": _extract_subsite(item),
+        f"studio_duration-{idx}": str(item.get("duration") or ""),
+        f"studio_upload_date-{idx}": str(item.get("date") or ""),
+        f"3rdparty_url-{idx}": str(cand.get("url") or ""),
+        f"3rdparty_models-{idx}": list(cand.get("models") or []),
+        f"3rdparty_title-{idx}": str(cand.get("title") or ""),
+        f"3rdparty_thumbnail-{idx}": str(cand.get("thumbnail") or ""),
+        f"3rdparty_duration_upload_date-{idx}": tp_dur_date,
+        f"match_rates-{idx}": {
             "models": _fmt_rate(pts.get("models"), 35.0),
             "upload_date": _fmt_rate(pts.get("date"), 30.0),
             "duration": _fmt_rate(pts.get("duration"), 30.0),
@@ -61,29 +67,98 @@ def _build_voedatabase_entry(slno: int, item: dict) -> dict:
             "total_score": score,
             "confidence": conf,
         },
-        "studio_upload_date": str(item.get("date") or ""),
     }
 
 
+def _extract_existing_pairs(row: dict) -> tuple[str, list[dict]]:
+    """Extract (studio_url, list_of_pair_dicts) from either new (-1/-2) or legacy row format."""
+    pairs: list[dict] = []
+    # Check numbered format: studio_url-1, studio_url-2, ...
+    i = 1
+    while f"studio_url-{i}" in row or f"3rdparty_url-{i}" in row:
+        pairs.append({
+            "studio_url": row.get(f"studio_url-{i}", ""),
+            "studio_thumbnail": row.get(f"studio_thumbnail-{i}", ""),
+            "studio_title": row.get(f"studio_title-{i}", ""),
+            "studio_models": row.get(f"studio_models-{i}") or [],
+            "studio_subsite": row.get(f"studio_subsite-{i}", ""),
+            "studio_duration": row.get(f"studio_duration-{i}", ""),
+            "studio_upload_date": row.get(f"studio_upload_date-{i}", ""),
+            "3rdparty_url": row.get(f"3rdparty_url-{i}", ""),
+            "3rdparty_models": row.get(f"3rdparty_models-{i}") or [],
+            "3rdparty_title": row.get(f"3rdparty_title-{i}", ""),
+            "3rdparty_thumbnail": row.get(f"3rdparty_thumbnail-{i}", ""),
+            "3rdparty_duration_upload_date": row.get(f"3rdparty_duration_upload_date-{i}", ""),
+            "match_rates": row.get(f"match_rates-{i}") or {},
+        })
+        i += 1
+    if pairs:
+        return str(pairs[0].get("studio_url") or "").strip(), pairs
+    # Legacy single-entry format fallback
+    u = str(row.get("studio_url") or "").strip()
+    if u:
+        pairs.append({
+            "studio_url": u,
+            "studio_thumbnail": row.get("studio_thumbnail", ""),
+            "studio_title": row.get("studio_title", ""),
+            "studio_models": row.get("models") or [],
+            "studio_subsite": row.get("studio_subsite", ""),
+            "studio_duration": row.get("runtime", ""),
+            "studio_upload_date": row.get("studio_upload_date", ""),
+            "3rdparty_url": row.get("download_url", ""),
+            "3rdparty_models": [],
+            "3rdparty_title": "",
+            "3rdparty_thumbnail": "",
+            "3rdparty_duration_upload_date": "",
+            "match_rates": row.get("match_rates") or {},
+        })
+    return u, pairs
+
+
+def _assemble_row(slno: int, pairs: list[dict]) -> dict:
+    out: dict = {"slno": slno}
+    for idx, p in enumerate(pairs, 1):
+        out[f"studio_url-{idx}"] = p.get("studio_url", "")
+        out[f"studio_thumbnail-{idx}"] = p.get("studio_thumbnail", "")
+        out[f"studio_title-{idx}"] = p.get("studio_title", "")
+        out[f"studio_models-{idx}"] = p.get("studio_models") or []
+        out[f"studio_subsite-{idx}"] = p.get("studio_subsite", "")
+        out[f"studio_duration-{idx}"] = p.get("studio_duration", "")
+        out[f"studio_upload_date-{idx}"] = p.get("studio_upload_date", "")
+        out[f"3rdparty_url-{idx}"] = p.get("3rdparty_url", "")
+        out[f"3rdparty_models-{idx}"] = p.get("3rdparty_models") or []
+        out[f"3rdparty_title-{idx}"] = p.get("3rdparty_title", "")
+        out[f"3rdparty_thumbnail-{idx}"] = p.get("3rdparty_thumbnail", "")
+        out[f"3rdparty_duration_upload_date-{idx}"] = p.get("3rdparty_duration_upload_date", "")
+        out[f"match_rates-{idx}"] = p.get("match_rates") or {}
+    return out
+
+
 def _format_voedatabase_json(rows: list[dict]) -> str:
-    """Format rows to match voedatabase.json style (without file_size, max_resolution, voe_link)."""
+    """Format rows in clean grouped -1 / -2 ... JSON format."""
     if not rows:
         return "[]\n"
     j = lambda v: json.dumps(v, ensure_ascii=False)
     blocks: list[str] = []
     for r in rows:
-        blocks.append(
-            "{\n"
-            f'  "slno": {j(r["slno"])},\n'
-            f'  "studio_url": {j(r["studio_url"])},\n'
-            f'  "studio_thumbnail": {j(r["studio_thumbnail"])}, "download_url": {j(r["download_url"])},\n'
-            f'  "studio_title": {j(r["studio_title"])},\n'
-            f'  "models": {j(r["models"])}, "studio_subsite": {j(r["studio_subsite"])},\n'
-            f'  "runtime": {j(r["runtime"])},\n'
-            f'  "match_rates": {j(r["match_rates"])},\n'
-            f'  "studio_upload_date": {j(r["studio_upload_date"])}\n'
-            "}"
-        )
+        lines = [f'  "slno": {j(r["slno"])}']
+        i = 1
+        while f"studio_url-{i}" in r:
+            lines.append(
+                f'  "studio_url-{i}": {j(r[f"studio_url-{i}"])},\n'
+                f'  "studio_thumbnail-{i}": {j(r[f"studio_thumbnail-{i}"])},\n'
+                f'  "studio_title-{i}": {j(r[f"studio_title-{i}"])},\n'
+                f'  "studio_models-{i}": {j(r[f"studio_models-{i}"])}, "studio_subsite-{i}": {j(r[f"studio_subsite-{i}"])},\n'
+                f'  "studio_duration-{i}": {j(r[f"studio_duration-{i}"])}, "studio_upload_date-{i}": {j(r[f"studio_upload_date-{i}"])},\n'
+                f'  "3rdparty_url-{i}": {j(r[f"3rdparty_url-{i}"])},\n'
+                f'  "3rdparty_models-{i}": {j(r[f"3rdparty_models-{i}"])},\n'
+                f'  "3rdparty_title-{i}": {j(r[f"3rdparty_title-{i}"])},\n'
+                f'  "3rdparty_thumbnail-{i}": {j(r[f"3rdparty_thumbnail-{i}"])},\n'
+                f'  "3rdparty_duration_upload_date-{i}": {j(r[f"3rdparty_duration_upload_date-{i}"])},\n'
+                f'  "match_rates-{i}": {j(r[f"match_rates-{i}"])}'
+            )
+            i += 1
+        blocks.append("{\n" + ",\n\n".join(lines) + "\n}")
     return "[\n" + ",\n".join(blocks) + "\n]\n"
 
 
@@ -98,31 +173,57 @@ def _load_existing_json_list(path: Path | None) -> list[dict]:
 
 
 def write_exact_matches_json(items: list[dict], output_path: Path, unmatched_path: Path | None = None) -> tuple[int, int]:
-    # Preserve existing entries from previous runs
-    exact_by_url: dict[str, dict] = {}
+    # Preserve existing entries from previous runs (grouped by studio_url -> list of 3rd-party pairs)
+    exact_pairs_by_url: dict[str, list[dict]] = {}
     for r in _load_existing_json_list(output_path):
-        u = str(r.get("studio_url") or "").strip()
-        if u:
-            exact_by_url[u] = r
+        u, pairs = _extract_existing_pairs(r)
+        if u and pairs:
+            exact_pairs_by_url[u] = pairs
 
     unmatched_by_url: dict[str, dict] = {}
     if unmatched_path is not None:
         for r in _load_existing_json_list(unmatched_path):
             u = str(r.get("studio_url") or "").strip()
-            if u and u not in exact_by_url:
+            if u and u not in exact_pairs_by_url:
                 unmatched_by_url[u] = r
 
-    # Merge new run results
+    # Merge new run results (supporting multiple 3rd-party matches per studio scene)
     for it in items:
         conf = str(it.get("confidence") or "").strip().upper()
         studio_url = str(it.get("url") or "").strip()
         if not studio_url:
             continue
         if it.get("status") == "matched":
-            exact_by_url[studio_url] = _build_voedatabase_entry(len(exact_by_url) + 1, it)
-            unmatched_by_url.pop(studio_url, None)
+            cands = [c for c in (it.get("candidates") or []) if c.get("strict_ok") and c.get("url")]
+            if not cands and it.get("best_match"):
+                cands = [it["best_match"]]
+            existing_pairs = exact_pairs_by_url.get(studio_url, [])
+            by_tp = {str(p.get("3rdparty_url") or "").strip(): p for p in existing_pairs if p.get("3rdparty_url")}
+            for cand in cands:
+                tp_url = str(cand.get("url") or "").strip()
+                if not tp_url:
+                    continue
+                pf = _build_pair_fields(1, it, cand)
+                by_tp[tp_url] = {
+                    "studio_url": pf["studio_url-1"],
+                    "studio_thumbnail": pf["studio_thumbnail-1"],
+                    "studio_title": pf["studio_title-1"],
+                    "studio_models": pf["studio_models-1"],
+                    "studio_subsite": pf["studio_subsite-1"],
+                    "studio_duration": pf["studio_duration-1"],
+                    "studio_upload_date": pf["studio_upload_date-1"],
+                    "3rdparty_url": pf["3rdparty_url-1"],
+                    "3rdparty_models": pf["3rdparty_models-1"],
+                    "3rdparty_title": pf["3rdparty_title-1"],
+                    "3rdparty_thumbnail": pf["3rdparty_thumbnail-1"],
+                    "3rdparty_duration_upload_date": pf["3rdparty_duration_upload_date-1"],
+                    "match_rates": pf["match_rates-1"],
+                }
+            if by_tp:
+                exact_pairs_by_url[studio_url] = list(by_tp.values())
+                unmatched_by_url.pop(studio_url, None)
         else:
-            if studio_url in exact_by_url:
+            if studio_url in exact_pairs_by_url:
                 continue
             best = it.get("best_match") or {}
             unmatched_by_url[studio_url] = {
@@ -141,9 +242,7 @@ def write_exact_matches_json(items: list[dict], output_path: Path, unmatched_pat
                 "reason": str(it.get("reason") or ""),
             }
 
-    rows = list(exact_by_url.values())
-    for idx, r in enumerate(rows, 1):
-        r["slno"] = idx
+    rows = [_assemble_row(idx, pairs) for idx, pairs in enumerate(exact_pairs_by_url.values(), 1)]
 
     unmatched_rows = list(unmatched_by_url.values())
     for idx, r in enumerate(unmatched_rows, 1):
