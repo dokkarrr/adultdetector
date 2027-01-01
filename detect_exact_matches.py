@@ -28,10 +28,21 @@ def _fmt_rate(val, max_val: float) -> str:
     return f"{num:.1f}/{max_val:.1f}"
 
 
+def _extract_subsite(item: dict) -> str:
+    sub = str(item.get("subsite") or item.get("studio_subsite") or "").strip()
+    if sub:
+        return sub
+    title = str(item.get("title") or "").strip()
+    if " in " in title:
+        return title.rsplit(" in ", 1)[1].strip()
+    return ""
+
+
 def _build_voedatabase_entry(slno: int, item: dict) -> dict:
     best = item.get("best_match") or {}
-    br = best.get("breakdown") or {}
+    pts = best.get("pts") or best.get("breakdown") or {}
     score = round(float(best.get("score") or 0.0), 2)
+    conf = str(item.get("confidence") or best.get("confidence") or "EXACT").strip().upper()
     return {
         "slno": slno,
         "studio_url": str(item.get("url") or ""),
@@ -39,16 +50,16 @@ def _build_voedatabase_entry(slno: int, item: dict) -> dict:
         "download_url": str(item.get("match_url") or best.get("url") or ""),
         "studio_title": str(item.get("title") or ""),
         "models": list(item.get("models") or []),
-        "studio_subsite": str(item.get("subsite") or ""),
+        "studio_subsite": _extract_subsite(item),
         "runtime": str(item.get("duration") or ""),
         "match_rates": {
-            "models": _fmt_rate(br.get("models"), 35.0),
-            "upload_date": _fmt_rate(br.get("date"), 30.0),
-            "duration": _fmt_rate(br.get("duration"), 30.0),
-            "title": _fmt_rate(br.get("title"), 30.0),
-            "thumbnail": _fmt_rate(br.get("image"), 25.0),
+            "models": _fmt_rate(pts.get("models"), 35.0),
+            "upload_date": _fmt_rate(pts.get("date"), 30.0),
+            "duration": _fmt_rate(pts.get("duration"), 30.0),
+            "title": _fmt_rate(pts.get("title"), 30.0),
+            "thumbnail": _fmt_rate(pts.get("thumbnail", pts.get("image")), 25.0),
             "total_score": score,
-            "confidence": "EXACT",
+            "confidence": conf,
         },
         "studio_upload_date": str(item.get("date") or ""),
     }
@@ -86,7 +97,7 @@ def write_exact_matches_json(items: list[dict], output_path: Path, unmatched_pat
         studio_url = str(it.get("url") or "").strip()
         if not studio_url:
             continue
-        if it.get("status") == "matched" and conf == "EXACT":
+        if it.get("status") == "matched":
             if studio_url in seen_exact:
                 continue
             seen_exact.add(studio_url)
