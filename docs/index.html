@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AdultDetector — Exact Matches</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: #131a27;
+      --panel-2: #192233;
+      --border: #26324a;
+      --text: #e6edf7;
+      --muted: #93a4c3;
+      --accent: #3b82f6;
+      --green: #10b981;
+      --green-bg: rgba(16, 185, 129, 0.14);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(11, 15, 23, 0.9);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 24px;
+    }
+    .wrap { max-width: 1280px; margin: 0 auto; }
+    .top-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+    .subtitle { color: var(--muted); font-size: 13px; margin-top: 2px; }
+    .stats {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .pill {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .pill strong { color: var(--text); }
+    .pill.exact { background: var(--green-bg); border-color: rgba(16, 185, 129, 0.35); color: #6ee7b7; }
+    .controls {
+      margin-top: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    input[type="search"], select {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 14px;
+      outline: none;
+    }
+    input[type="search"] { flex: 1 1 280px; }
+    input[type="search"]:focus, select:focus { border-color: var(--accent); }
+    main { padding: 24px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+    .card:hover { transform: translateY(-2px); border-color: #3b82f688; }
+    .thumb-wrap {
+      position: relative;
+      aspect-ratio: 16 / 10;
+      background: #070a10;
+      overflow: hidden;
+    }
+    .thumb-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .badge {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(16, 185, 129, 0.92);
+      color: #042f2e;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 6px;
+    }
+    .score-badge {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: rgba(11, 15, 23, 0.86);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 6px;
+    }
+    .body { padding: 14px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+    .title { font-size: 15px; font-weight: 600; margin: 0; }
+    .meta { display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; color: var(--muted); }
+    .chip {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 2px 7px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .rates {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      font-size: 11px;
+      color: var(--muted);
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+    }
+    .rates div strong { color: var(--text); display: block; font-size: 12px; }
+    .actions { display: flex; gap: 8px; margin-top: auto; }
+    .btn {
+      flex: 1;
+      text-align: center;
+      text-decoration: none;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      color: var(--text);
+      background: var(--panel-2);
+    }
+    .btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .empty {
+      background: var(--panel);
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+      padding: 48px 24px;
+      text-align: center;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <div class="top-row">
+        <div>
+          <h1>AdultDetector</h1>
+          <div class="subtitle">Exact-match Studio URL ↔ 3rd-Party URL viewer (<code>voedatabase.json</code> format)</div>
+        </div>
+        <div class="stats">
+          <div class="pill exact"><strong id="exactCount">0</strong> exact matches</div>
+          <div class="pill">Showing <strong id="shownCount">0</strong></div>
+        </div>
+      </div>
+      <div class="controls">
+        <input id="search" type="search" placeholder="Search title, model, subsite, studio URL, or 3rd-party URL…" />
+        <select id="subsiteFilter"><option value="">All subsites</option></select>
+        <select id="sortBy">
+          <option value="slno">Sort: # (SL No)</option>
+          <option value="score">Sort: Highest Score</option>
+          <option value="date">Sort: Date</option>
+        </select>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="wrap">
+      <div id="grid" class="grid"></div>
+      <div id="empty" class="empty" hidden>
+        <h2 style="margin:0 0 8px;color:#e6edf7;font-size:18px;">No exact matches found</h2>
+        <p style="margin:0;">Run the <strong>Exact Match Detector</strong> GitHub Actions workflow to populate <code>exact_matches.json</code>.</p>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const state = { rows: [] };
+    const els = {
+      grid: document.getElementById("grid"),
+      empty: document.getElementById("empty"),
+      exactCount: document.getElementById("exactCount"),
+      shownCount: document.getElementById("shownCount"),
+      search: document.getElementById("search"),
+      subsite: document.getElementById("subsiteFilter"),
+      sortBy: document.getElementById("sortBy"),
+    };
+
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[c]));
+
+    function render() {
+      const q = els.search.value.trim().toLowerCase();
+      const sub = els.subsite.value;
+      const sort = els.sortBy.value;
+
+      let list = state.rows.filter((r) => {
+        if (sub && (r.studio_subsite || "") !== sub) return false;
+        if (!q) return true;
+        const hay = [
+          r.studio_title, r.studio_subsite, r.studio_url, r.download_url,
+          (r.models || []).join(" "), r.studio_upload_date
+        ].join(" ").toLowerCase();
+        return hay.includes(q);
+      });
+
+      list = list.slice().sort((a, b) => {
+        if (sort === "score") return (b.match_rates?.total_score || 0) - (a.match_rates?.total_score || 0);
+        if (sort === "date") return String(b.studio_upload_date || "").localeCompare(String(a.studio_upload_date || ""));
+        return (a.slno || 0) - (b.slno || 0);
+      });
+
+      els.exactCount.textContent = state.rows.length;
+      els.shownCount.textContent = list.length;
+
+      if (!list.length) {
+        els.grid.innerHTML = "";
+        els.empty.hidden = false;
+        return;
+      }
+      els.empty.hidden = true;
+      els.grid.innerHTML = list.map((r) => {
+        const mr = r.match_rates || {};
+        const models = (r.models || []).map((m) => `<span class="chip">${esc(m)}</span>`).join("");
+        return `
+          <article class="card">
+            <div class="thumb-wrap">
+              ${r.studio_thumbnail ? `<img loading="lazy" src="${esc(r.studio_thumbnail)}" alt="${esc(r.studio_title)}" />` : ""}
+              <span class="badge">#${esc(r.slno)} • ${esc(mr.confidence || "EXACT")}</span>
+              <span class="score-badge">Score: ${esc(mr.total_score ?? 0)}</span>
+            </div>
+            <div class="body">
+              <h3 class="title">${esc(r.studio_title || r.studio_url)}</h3>
+              <div class="meta">
+                ${r.studio_subsite ? `<span class="chip">${esc(r.studio_subsite)}</span>` : ""}
+                ${r.runtime ? `<span class="chip">${esc(r.runtime)}</span>` : ""}
+                ${r.studio_upload_date ? `<span class="chip">${esc(r.studio_upload_date)}</span>` : ""}
+              </div>
+              <div class="meta">${models}</div>
+              <div class="rates">
+                <div>Models<strong>${esc(mr.models || "-")}</strong></div>
+                <div>Date<strong>${esc(mr.upload_date || "-")}</strong></div>
+                <div>Duration<strong>${esc(mr.duration || "-")}</strong></div>
+                <div>Title<strong>${esc(mr.title || "-")}</strong></div>
+                <div>Thumb<strong>${esc(mr.thumbnail || "-")}</strong></div>
+                <div>Total<strong>${esc(mr.total_score ?? 0)}</strong></div>
+              </div>
+              <div class="actions">
+                <a class="btn" href="${esc(r.studio_url)}" target="_blank" rel="noopener">Studio URL</a>
+                <a class="btn primary" href="${esc(r.download_url)}" target="_blank" rel="noopener">3rd-Party URL</a>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    async function load() {
+      const candidates = ["./exact_matches.json", "../exact_matches.json"];
+      for (const url of candidates) {
+        try {
+          const res = await fetch(url, { cache: "no-store" });
+          if (res.ok) {
+            const data = await res.json();
+            if (Array.isArray(data)) {
+              state.rows = data;
+              break;
+            }
+          }
+        } catch (_) {}
+      }
+      const subs = [...new Set(state.rows.map((r) => r.studio_subsite).filter(Boolean))].sort();
+      for (const s of subs) {
+        const opt = document.createElement("option");
+        opt.value = s;
+        opt.textContent = s;
+        els.subsite.appendChild(opt);
+      }
+      render();
+    }
+
+    els.search.addEventListener("input", render);
+    els.subsite.addEventListener("change", render);
+    els.sortBy.addEventListener("change", render);
+    load();
+  </script>
+</body>
+</html>
