@@ -50,19 +50,19 @@ def _host_key(url: str) -> str:
 
 
 def _dedupe_tp_list(tp_list: list[dict]) -> list[dict]:
-    """Keep at most 1 highest-scoring match per 3rd-party host (and no duplicate URLs)."""
-    by_host: dict[str, dict] = {}
+    """Deduplicate by exact 3rd-party URL (same domain with different URLs is allowed)."""
+    by_url: dict[str, dict] = {}
     for tp in tp_list:
         u = str(tp.get("3rdparty_url") or "").strip()
         if not u:
             continue
-        hk = _host_key(u)
+        uk = u.rstrip("/").lower()
         sc = float((tp.get("match_rates") or {}).get("total_score") or 0.0)
-        cur = by_host.get(hk)
+        cur = by_url.get(uk)
         if cur is None or sc > float((cur.get("match_rates") or {}).get("total_score") or 0.0):
-            by_host[hk] = tp
+            by_url[uk] = tp
     return sorted(
-        by_host.values(),
+        by_url.values(),
         key=lambda x: float((x.get("match_rates") or {}).get("total_score") or 0.0),
         reverse=True,
     )
