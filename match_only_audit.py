@@ -23,6 +23,10 @@ try:
     _fast_json_loads = _orjson.loads
 except ImportError:
     _fast_json_loads = json.loads
+try:
+    import ahocorasick_rs as _ac_rs
+except ImportError:
+    _ac_rs = None
 import os
 from pathlib import Path
 import re
@@ -372,7 +376,15 @@ def run_batch_match_audit(
 
         terms: list[str] = []
         for m in q.models:
-            terms.extend([w for w in vf.normalize_text(m).split() if len(w) >= 3])
+            norm_m = vf.normalize_text(m)
+            words = [w for w in norm_m.split() if len(w) >= 3]
+            if len(words) >= 2:
+                # Full normalized model name (space & hyphen variants) avoids matching
+                # ultra-common 3-letter first names across millions of sitemap lines
+                terms.append(" ".join(words))
+                terms.append("-".join(words))
+            elif words:
+                terms.append(words[0])
         if q.scene_id:
             terms.append(q.scene_id)
         if not q.models:
@@ -395,7 +407,9 @@ def run_batch_match_audit(
         })
 
     all_bterms = sorted(term_to_qidxs.keys(), key=len, reverse=True)
-    combined_rx = re.compile(b'|'.join(re.escape(bt) for bt in all_bterms)) if all_bterms else None
+    all_sterms = [bt.decode("utf-8", errors="ignore") for bt in all_bterms]
+    ac_automaton = _ac_rs.AhoCorasick(all_sterms) if (_ac_rs is not None and all_sterms) else None
+    combined_rx = re.compile(b'|'.join(re.escape(bt) for bt in all_bterms)) if (ac_automaton is None and all_bterms) else None
 
     def _scan_one_file(jf: Path) -> tuple[str, int, int, dict[int, list[dict]]]:
         file_scanned = 0
@@ -440,7 +454,18 @@ def run_batch_match_audit(
                 low = part.lower()
 
                 span_qis: dict[tuple[int, int], set[int]] = {}
-                if combined_rx is not None:
+                if ac_automaton is not None:
+                    low_str = low.decode("latin-1")
+                    for pat_idx, start_pos, _end_pos in ac_automaton.find_matches_as_indexes(low_str):
+                        qis_for_bt = term_to_qidxs.get(all_bterms[pat_idx])
+                        if not qis_for_bt:
+                            continue
+                        ls = low.rfind(b"\n", 0, start_pos) + 1
+                        le = low.find(b"\n", start_pos)
+                        if le == -1:
+                            le = len(low)
+                        span_qis.setdefault((ls, le), set()).update(qis_for_bt)
+                elif combined_rx is not None:
                     for mm in combined_rx.finditer(low):
                         hit_bt = mm.group(0)
                         qis_for_bt = term_to_qidxs.get(hit_bt)
