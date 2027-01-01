@@ -77,10 +77,10 @@ on:
         required: false
         default: ""
       max_urls:
-        description: "Max studio scenes to check (default: 30; 0 = up to 5000)"
+        description: "Max studio scenes to check (enter any number, or 0 = ALL / unlimited)"
         type: string
         required: false
-        default: "30"
+        default: "0"
       min_score:
         description: "Strict minimum match score required (default: 85.0)"
         type: string
@@ -129,7 +129,7 @@ jobs:
           FILTER_MODELS: ${{ inputs.models || '' }}
           MATCH_SITE: ${{ inputs.match_site || 'all' }}
           MATCH_SITES: ${{ inputs.match_sites || '' }}
-          MAX_URLS: ${{ inputs.max_urls || '30' }}
+          MAX_URLS: ${{ inputs.max_urls || '0' }}
           MIN_SCORE: ${{ inputs.min_score || '85.0' }}
         run: |
           python detect_exact_matches.py \

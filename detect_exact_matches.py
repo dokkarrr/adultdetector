@@ -271,7 +271,7 @@ def main() -> int:
     ap.add_argument("--models", default="", help="Optional comma-separated model filter")
     ap.add_argument("--match-site", default="all", help="Single target site .json database (or 'all')")
     ap.add_argument("--match-sites", default="", help="Optional comma-separated .json databases")
-    ap.add_argument("--max-urls", type=int, default=30, help="Max studio scenes to check (0 = up to 5000)")
+    ap.add_argument("--max-urls", type=int, default=0, help="Max studio scenes to check (0 = ALL / unlimited)")
     ap.add_argument("--batch-size", type=int, default=0, help="0 = single super-fast pass over all sitemaps (default). >0 = split into batches")
     ap.add_argument("--min-score", type=float, default=85.0, help="Strict minimum match score (default: 85.0)")
     ap.add_argument("--top", type=int, default=5, help="Top candidates to evaluate per scene (default: 5 for speed)")
@@ -290,7 +290,7 @@ def main() -> int:
         studios_multi=args.studios,
         custom_urls=args.urls,
         filter_models=args.models,
-        max_urls=args.max_urls if args.max_urls > 0 else 5000,
+        max_urls=args.max_urls if args.max_urls > 0 else 10_000_000,
         skip_uploaded=args.skip_uploaded,
         root=args.dir,
     )
