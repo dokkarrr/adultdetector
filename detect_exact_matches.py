@@ -34,8 +34,6 @@ def _build_voedatabase_entry(slno: int, item: dict) -> dict:
     score = round(float(best.get("score") or 0.0), 2)
     return {
         "slno": slno,
-        "voe_title": str(slno),
-        "voe_link": "",
         "studio_url": str(item.get("url") or ""),
         "studio_thumbnail": str(item.get("image") or ""),
         "download_url": str(item.get("match_url") or best.get("url") or ""),
@@ -43,8 +41,6 @@ def _build_voedatabase_entry(slno: int, item: dict) -> dict:
         "models": list(item.get("models") or []),
         "studio_subsite": str(item.get("subsite") or ""),
         "runtime": str(item.get("duration") or ""),
-        "file_size": "",
-        "max_resolution": "",
         "match_rates": {
             "models": _fmt_rate(br.get("models"), 35.0),
             "upload_date": _fmt_rate(br.get("date"), 30.0),
@@ -55,12 +51,11 @@ def _build_voedatabase_entry(slno: int, item: dict) -> dict:
             "confidence": "EXACT",
         },
         "studio_upload_date": str(item.get("date") or ""),
-        "voe_upload_date": "",
     }
 
 
 def _format_voedatabase_json(rows: list[dict]) -> str:
-    """Format rows to match voedatabase.json style."""
+    """Format rows to match voedatabase.json style (without file_size, max_resolution, voe_link)."""
     if not rows:
         return "[]\n"
     j = lambda v: json.dumps(v, ensure_ascii=False)
@@ -68,14 +63,14 @@ def _format_voedatabase_json(rows: list[dict]) -> str:
     for r in rows:
         blocks.append(
             "{\n"
-            f'  "slno": {j(r["slno"])}, "voe_title": {j(r["voe_title"])}, "voe_link": {j(r["voe_link"])},\n'
+            f'  "slno": {j(r["slno"])},\n'
             f'  "studio_url": {j(r["studio_url"])},\n'
             f'  "studio_thumbnail": {j(r["studio_thumbnail"])}, "download_url": {j(r["download_url"])},\n'
             f'  "studio_title": {j(r["studio_title"])},\n'
             f'  "models": {j(r["models"])}, "studio_subsite": {j(r["studio_subsite"])},\n'
-            f'  "runtime": {j(r["runtime"])}, "file_size": {j(r["file_size"])}, "max_resolution": {j(r["max_resolution"])},\n'
+            f'  "runtime": {j(r["runtime"])},\n'
             f'  "match_rates": {j(r["match_rates"])},\n'
-            f'  "studio_upload_date": {j(r["studio_upload_date"])}, "voe_upload_date": {j(r["voe_upload_date"])}\n'
+            f'  "studio_upload_date": {j(r["studio_upload_date"])}\n'
             "}"
         )
     return "[\n" + ",\n".join(blocks) + "\n]\n"
