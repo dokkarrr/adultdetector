@@ -1,0 +1,157 @@
+name: Exact Match Detector (voedatabase.json Format)
+
+on:
+  workflow_dispatch:
+    inputs:
+      studio:
+        description: "Input source: 'queue', a single studio, or 'all' (28 studios)"
+        type: choice
+        default: queue
+        options:
+          - queue
+          - naughtyamerica
+          - brazzers
+          - vixen
+          - bellesa
+          - bellesahouse
+          - nubilefilms
+          - nubilesporn
+          - blacked
+          - blackedraw
+          - tushy
+          - tushyraw
+          - deeper
+          - slayed
+          - milfy
+          - wifey
+          - realitykings
+          - mofos
+          - twistys
+          - babes
+          - digitalplayground
+          - fakehub
+          - sexyhub
+          - teamskeet
+          - momsteachsex
+          - nfbusty
+          - girlsonlyporn
+          - hotcrazymess
+          - thatsitcomshow
+          - all
+      studios:
+        description: "Optional comma-separated multiple studios (overrides studio dropdown)"
+        type: string
+        required: false
+        default: ""
+      urls:
+        description: "Optional selected studio URL(s) to check (comma or space separated)"
+        type: string
+        required: false
+        default: ""
+      models:
+        description: "Optional model filter (comma-separated)"
+        type: string
+        required: false
+        default: ""
+      match_site:
+        description: "Select a single .json site database to match against (or 'all')"
+        type: choice
+        default: all
+        options:
+          - all
+          - pornhd3x.tv
+          - freepornvideos.xxx
+          - 4kporno.xxx
+          - eporner.com
+          - fpo.xxx
+          - xozilla.com
+          - xmegadrive.com
+          - fullvideosporn.com
+          - porntrex.com
+          - watchporn.to
+          - pornx.to
+          - youjizz.com
+      match_sites:
+        description: "Optional comma-separated multiple .json databases"
+        type: string
+        required: false
+        default: ""
+      max_urls:
+        description: "Max studio scenes to check (default: 30; 0 = up to 5000)"
+        type: string
+        required: false
+        default: "30"
+      min_score:
+        description: "Strict minimum match score required (default: 85.0)"
+        type: string
+        required: false
+        default: "85.0"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: exact-match-detector
+  cancel-in-progress: false
+
+jobs:
+  detect-exact-matches:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+
+    steps:
+      - name: Checkout adultdetector
+        uses: actions/checkout@v4
+
+      - name: Checkout dokkarrr/adultinfo studio JSONs (_adultinfo/)
+        uses: actions/checkout@v4
+        with:
+          repository: dokkarrr/adultinfo
+          path: _adultinfo
+          fetch-depth: 1
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install lightweight dependencies
+        run: |
+          python -m pip install --upgrade pip -q
+          pip install -q Pillow requests
+
+      - name: Run Exact-Match Detector
+        env:
+          STUDIO_SINGLE: ${{ inputs.studio || 'queue' }}
+          STUDIOS_MULTI: ${{ inputs.studios || '' }}
+          CUSTOM_URLS: ${{ inputs.urls || '' }}
+          FILTER_MODELS: ${{ inputs.models || '' }}
+          MATCH_SITE: ${{ inputs.match_site || 'all' }}
+          MATCH_SITES: ${{ inputs.match_sites || '' }}
+          MAX_URLS: ${{ inputs.max_urls || '30' }}
+          MIN_SCORE: ${{ inputs.min_score || '85.0' }}
+        run: |
+          python detect_exact_matches.py \
+            --studio "$STUDIO_SINGLE" \
+            --studios "$STUDIOS_MULTI" \
+            --urls "$CUSTOM_URLS" \
+            --models "$FILTER_MODELS" \
+            --match-site "$MATCH_SITE" \
+            --match-sites "$MATCH_SITES" \
+            --max-urls "$MAX_URLS" \
+            --batch-size 50 \
+            --min-score "$MIN_SCORE" \
+            --output exact_matches.json
+
+      - name: Commit exact_matches.json
+        run: |
+          if [ -f exact_matches.json ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add exact_matches.json
+            if ! git diff --cached --quiet; then
+              git commit -m "Update exact_matches.json"
+              git push
+            fi
+          fi
