@@ -295,7 +295,7 @@
     }
 
     function normalizeRow(r) {
-      if (r["studio_url-1"]) {
+      if (r["3rdparty_url-1"]) {
         const links = [];
         let i = 1;
         while (r[`3rdparty_url-${i}`]) {
@@ -304,13 +304,13 @@
         }
         return {
           slno: r.slno,
-          studio_url: r["studio_url-1"] || "",
-          studio_thumbnail: r["studio_thumbnail-1"] || "",
-          studio_title: r["studio_title-1"] || "",
-          models: r["studio_models-1"] || [],
-          studio_subsite: r["studio_subsite-1"] || "",
-          runtime: r["studio_duration-1"] || "",
-          studio_upload_date: r["studio_upload_date-1"] || "",
+          studio_url: r.studio_url || r["studio_url-1"] || "",
+          studio_thumbnail: r.studio_thumbnail || r["studio_thumbnail-1"] || "",
+          studio_title: r.studio_title || r["studio_title-1"] || "",
+          models: r.studio_models || r["studio_models-1"] || r.models || [],
+          studio_subsite: r.studio_subsite || r["studio_subsite-1"] || "",
+          runtime: r.studio_duration || r["studio_duration-1"] || r.runtime || "",
+          studio_upload_date: r.studio_upload_date || r["studio_upload_date-1"] || "",
           download_url: r["3rdparty_url-1"] || "",
           match_rates: r["match_rates-1"] || {},
           extra_links: links,
