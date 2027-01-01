@@ -4,42 +4,42 @@ on:
   workflow_dispatch:
     inputs:
       studio:
-        description: "Input source: 'queue', a single studio, or 'all' (28 studios)"
+        description: "Select a single studio by number, 'queue', or 'all' (28 studios)"
         type: choice
         default: queue
         options:
           - queue
-          - naughtyamerica
-          - brazzers
-          - vixen
-          - bellesa
-          - bellesahouse
-          - nubilefilms
-          - nubilesporn
-          - blacked
-          - blackedraw
-          - tushy
-          - tushyraw
-          - deeper
-          - slayed
-          - milfy
-          - wifey
-          - realitykings
-          - mofos
-          - twistys
-          - babes
-          - digitalplayground
-          - fakehub
-          - sexyhub
-          - teamskeet
-          - momsteachsex
-          - nfbusty
-          - girlsonlyporn
-          - hotcrazymess
-          - thatsitcomshow
           - all
+          - "1 - naughtyamerica"
+          - "2 - brazzers"
+          - "3 - vixen"
+          - "4 - bellesa"
+          - "5 - bellesahouse"
+          - "6 - nubilefilms"
+          - "7 - nubilesporn"
+          - "8 - blacked"
+          - "9 - blackedraw"
+          - "10 - tushy"
+          - "11 - tushyraw"
+          - "12 - deeper"
+          - "13 - slayed"
+          - "14 - milfy"
+          - "15 - wifey"
+          - "16 - realitykings"
+          - "17 - mofos"
+          - "18 - twistys"
+          - "19 - babes"
+          - "20 - digitalplayground"
+          - "21 - fakehub"
+          - "22 - sexyhub"
+          - "23 - teamskeet"
+          - "24 - momsteachsex"
+          - "25 - nfbusty"
+          - "26 - girlsonlyporn"
+          - "27 - hotcrazymess"
+          - "28 - thatsitcomshow"
       studios:
-        description: "Optional comma-separated multiple studios (overrides studio dropdown)"
+        description: "Optional studio number(s) or names (overrides dropdown: e.g. '1', '1,2,5', '1-5', or 'all')"
         type: string
         required: false
         default: ""
@@ -54,25 +54,25 @@ on:
         required: false
         default: ""
       match_site:
-        description: "Select a single .json site database to match against (or 'all')"
+        description: "Select a single 3rd-party .json database by number (or 'all')"
         type: choice
         default: all
         options:
           - all
-          - pornhd3x.tv
-          - freepornvideos.xxx
-          - 4kporno.xxx
-          - eporner.com
-          - fpo.xxx
-          - xozilla.com
-          - xmegadrive.com
-          - fullvideosporn.com
-          - porntrex.com
-          - watchporn.to
-          - pornx.to
-          - youjizz.com
+          - "1 - fpo.xxx"
+          - "2 - xmegadrive.com"
+          - "3 - pornhd3x.tv"
+          - "4 - freepornvideos.xxx"
+          - "5 - 4kporno.xxx"
+          - "6 - eporner.com"
+          - "7 - xozilla.com"
+          - "8 - fullvideosporn.com"
+          - "9 - porntrex.com"
+          - "10 - watchporn.to"
+          - "11 - pornx.to"
+          - "12 - youjizz.com"
       match_sites:
-        description: "Optional comma-separated multiple .json databases"
+        description: "Optional 3rd-party database number(s) or names (overrides dropdown: e.g. '1', '1,2,3', '1-5', or 'all')"
         type: string
         required: false
         default: ""

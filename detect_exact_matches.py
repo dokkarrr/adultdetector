@@ -19,6 +19,88 @@ if str(ROOT) not in sys.path:
 
 import match_only_audit as moa  # noqa: E402
 
+STUDIO_BY_NUM: dict[int, str] = {
+    1: "naughtyamerica",
+    2: "brazzers",
+    3: "vixen",
+    4: "bellesa",
+    5: "bellesahouse",
+    6: "nubilefilms",
+    7: "nubilesporn",
+    8: "blacked",
+    9: "blackedraw",
+    10: "tushy",
+    11: "tushyraw",
+    12: "deeper",
+    13: "slayed",
+    14: "milfy",
+    15: "wifey",
+    16: "realitykings",
+    17: "mofos",
+    18: "twistys",
+    19: "babes",
+    20: "digitalplayground",
+    21: "fakehub",
+    22: "sexyhub",
+    23: "teamskeet",
+    24: "momsteachsex",
+    25: "nfbusty",
+    26: "girlsonlyporn",
+    27: "hotcrazymess",
+    28: "thatsitcomshow",
+}
+
+SITE_BY_NUM: dict[int, str] = {
+    1: "fpo.xxx",
+    2: "xmegadrive.com",
+    3: "pornhd3x.tv",
+    4: "freepornvideos.xxx",
+    5: "4kporno.xxx",
+    6: "eporner.com",
+    7: "xozilla.com",
+    8: "fullvideosporn.com",
+    9: "porntrex.com",
+    10: "watchporn.to",
+    11: "pornx.to",
+    12: "youjizz.com",
+}
+
+
+def _resolve_numbered_selection(raw: str, mapping: dict[int, str]) -> str:
+    """Resolve '1', '1,2,5', '1-5', '1 - naughtyamerica', or plain names into comma-separated names."""
+    if not raw or not raw.strip():
+        return ""
+    out: list[str] = []
+    for part in raw.split(","):
+        tok = part.strip()
+        if not tok:
+            continue
+        low = tok.lower()
+        if low in ("all", "queue"):
+            out.append(low)
+            continue
+        # Dropdown label like "1 - naughtyamerica"
+        if " - " in tok:
+            left = tok.split(" - ", 1)[0].strip()
+            if left.isdigit() and int(left) in mapping:
+                out.append(mapping[int(left)])
+                continue
+        # Range like "1-5"
+        if "-" in tok and tok.count("-") == 1:
+            a, b = tok.split("-", 1)
+            if a.strip().isdigit() and b.strip().isdigit():
+                lo, hi = int(a.strip()), int(b.strip())
+                for n in range(min(lo, hi), max(lo, hi) + 1):
+                    if n in mapping:
+                        out.append(mapping[n])
+                continue
+        # Single number like "1"
+        if tok.isdigit() and int(tok) in mapping:
+            out.append(mapping[int(tok)])
+            continue
+        out.append(tok)
+    return ",".join(dict.fromkeys(out))
+
 
 def _fmt_rate(val, max_val: float) -> str:
     try:
@@ -293,12 +375,14 @@ def main() -> int:
     ap.add_argument("--unmatched-output", type=Path, default=ROOT / "unmatche.json", help="Output JSON file path for unmatched scenes")
     args = ap.parse_args()
 
-    raw_sites = args.match_sites.strip() or args.match_site.strip() or "all"
+    resolved_studio = _resolve_numbered_selection(args.studio, STUDIO_BY_NUM) or "queue"
+    resolved_studios = _resolve_numbered_selection(args.studios, STUDIO_BY_NUM)
+    raw_sites = _resolve_numbered_selection(args.match_sites.strip() or args.match_site.strip() or "all", SITE_BY_NUM) or "all"
     match_sites = [s.strip() for s in raw_sites.split(",") if s.strip()]
 
     queries, scope_label = moa.collect_audit_queries(
-        studio_single=args.studio,
-        studios_multi=args.studios,
+        studio_single=resolved_studio,
+        studios_multi=resolved_studios,
         custom_urls=args.urls,
         filter_models=args.models,
         max_urls=args.max_urls if args.max_urls > 0 else 10_000_000,
