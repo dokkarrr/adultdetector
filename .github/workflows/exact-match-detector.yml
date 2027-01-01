@@ -110,6 +110,21 @@ jobs:
           path: _adultinfo
           fetch-depth: 1
 
+      - name: Checkout dailysitemap/*.json from dokkarrr/githubautoadult
+        uses: actions/checkout@v4
+        with:
+          repository: dokkarrr/githubautoadult
+          path: _sitemaps
+          sparse-checkout: |
+            dailysitemap
+          fetch-depth: 1
+
+      - name: Link dailysitemap directory
+        run: |
+          rm -rf dailysitemap
+          cp -r _sitemaps/dailysitemap ./dailysitemap
+          ls -lh dailysitemap/*.json | head -n 30
+
       - name: Set up Python 3.12
         uses: actions/setup-python@v5
         with:
