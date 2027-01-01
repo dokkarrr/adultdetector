@@ -18,6 +18,11 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 import json
+try:
+    import orjson as _orjson
+    _fast_json_loads = _orjson.loads
+except ImportError:
+    _fast_json_loads = json.loads
 import os
 from pathlib import Path
 import re
@@ -401,8 +406,8 @@ def run_batch_match_audit(
             nonlocal file_hits
             s = raw_bytes.decode("utf-8", errors="replace").strip().rstrip(",")
             try:
-                rec = json.loads(s)
-            except json.JSONDecodeError:
+                rec = _fast_json_loads(s)
+            except Exception:
                 return
             for qi in candidate_qis:
                 qp = q_prep[qi]

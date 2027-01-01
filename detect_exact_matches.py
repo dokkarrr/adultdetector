@@ -110,11 +110,11 @@ def main() -> int:
     ap.add_argument("--match-site", default="all", help="Single target site .json database (or 'all')")
     ap.add_argument("--match-sites", default="", help="Optional comma-separated .json databases")
     ap.add_argument("--max-urls", type=int, default=30, help="Max studio scenes to check (0 = up to 5000)")
-    ap.add_argument("--batch-size", type=int, default=50, help="Scenes per batch (default: 50)")
+    ap.add_argument("--batch-size", type=int, default=0, help="0 = single super-fast pass over all sitemaps (default). >0 = split into batches")
     ap.add_argument("--min-score", type=float, default=85.0, help="Strict minimum match score (default: 85.0)")
-    ap.add_argument("--top", type=int, default=15, help="Top candidates to evaluate per scene")
+    ap.add_argument("--top", type=int, default=5, help="Top candidates to evaluate per scene (default: 5 for speed)")
     ap.add_argument("--skip-uploaded", action="store_true", help="Skip URLs in completed_voe_uploaded_urls.txt")
-    ap.add_argument("--no-thumbs", action="store_true", help="Skip live thumbnail comparison (faster)")
+    ap.add_argument("--no-thumbs", action="store_true", help="Skip live thumbnail comparison (super fast)")
     ap.add_argument("--dir", type=Path, default=ROOT, help="Repository root containing dailysitemap/ and _adultinfo/")
     ap.add_argument("--output", type=Path, default=ROOT / "exact_matches.json", help="Output JSON file path")
     args = ap.parse_args()
@@ -132,8 +132,18 @@ def main() -> int:
         root=args.dir,
     )
     total_q = len(queries)
-    bsz = max(10, min(100, int(args.batch_size or 50)))
-    print(f"[adultdetector] Collected {total_q} scene(s) | Scope: {scope_label} | batch_size={bsz}", flush=True)
+    if total_q == 0:
+        write_exact_matches_json([], args.output)
+        print("[adultdetector] No studio scenes to check.", flush=True)
+        return 0
+
+    bsz = total_q if int(args.batch_size or 0) <= 0 else max(10, int(args.batch_size))
+    print(
+        f"[adultdetector] Collected {total_q} scene(s) | Scope: {scope_label} | "
+        f"mode={'SINGLE-PASS' if bsz >= total_q else f'batch={bsz}'} | "
+        f"thumbs={'OFF (fast)' if args.no_thumbs else 'ON'} | top_k={args.top}",
+        flush=True,
+    )
 
     all_items: list[dict] = []
     t_all = time.perf_counter()
@@ -141,7 +151,8 @@ def main() -> int:
         batch = queries[start : start + bsz]
         b_no = (start // bsz) + 1
         b_tot = (total_q + bsz - 1) // bsz
-        print(f"\n========== BATCH {b_no}/{b_tot} ({start + 1}-{start + len(batch)} of {total_q}) ==========", flush=True)
+        if b_tot > 1:
+            print(f"\n========== BATCH {b_no}/{b_tot} ({start + 1}-{start + len(batch)} of {total_q}) ==========", flush=True)
         b_items, b_sum = moa.run_batch_match_audit(
             queries=batch,
             json_dir=args.dir,
@@ -154,7 +165,7 @@ def main() -> int:
         all_items.extend(b_items)
         exact_cnt = write_exact_matches_json(all_items, args.output)
         print(
-            f"[batch {b_no}/{b_tot}] done in {b_sum['elapsed_sec']}s | exact matches so far: {exact_cnt}",
+            f"[pass {b_no}/{b_tot}] done in {b_sum['elapsed_sec']}s | exact matches so far: {exact_cnt}",
             flush=True,
         )
 
