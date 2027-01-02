@@ -71,6 +71,7 @@ on:
           - "10 - watchporn.to"
           - "11 - pornx.to"
           - "12 - youjizz.com"
+          - "13 - topvid.tv"
       match_sites:
         description: "Optional 3rd-party database number(s) or names (overrides dropdown: e.g. '1', '1,2,3', '1-5', or 'all')"
         type: string

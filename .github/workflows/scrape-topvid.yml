@@ -1,0 +1,65 @@
+name: Scrape topvid.tv Database (fpo1.json Format)
+
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: "topvid.tv source path: 'hot' (all videos) or 'network/naughty-america', 'network/brazzers', etc."
+        type: string
+        default: "hot"
+      start_page:
+        description: "Start page number (default: 1)"
+        type: string
+        default: "1"
+      max_pages:
+        description: "How many listing pages to scrape (24 videos/page; e.g. 50 = ~1200 videos)"
+        type: string
+        default: "50"
+      workers:
+        description: "Concurrent workers (default: 16)"
+        type: string
+        default: "16"
+
+permissions:
+  contents: write
+
+jobs:
+  scrape-topvid:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+
+    steps:
+      - name: Checkout adultdetector
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip -q
+          pip install -q requests beautifulsoup4
+
+      - name: Scrape topvid.tv
+        run: |
+          python scrape_topvid.py \
+            --source "${{ inputs.source || 'hot' }}" \
+            --start-page "${{ inputs.start_page || '1' }}" \
+            --max-pages "${{ inputs.max_pages || '50' }}" \
+            --workers "${{ inputs.workers || '16' }}" \
+            --output dailysitemap/topvid.tv.json
+
+      - name: Commit dailysitemap/topvid.tv.json
+        run: |
+          if [ -f dailysitemap/topvid.tv.json ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -f dailysitemap/topvid.tv.json
+            if ! git diff --cached --quiet; then
+              git commit -m "Update dailysitemap/topvid.tv.json"
+              git push
+            fi
+          fi
